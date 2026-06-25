@@ -1,0 +1,208 @@
+
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  .wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2rem 0;gap:1rem;font-family:var(--font-sans)}
+  .title{font-size:13px;color:var(--color-text-secondary);text-align:center}
+  .layout{display:flex;align-items:flex-end;gap:6px}
+  .y-axis-label{writing-mode:vertical-rl;transform:rotate(180deg);font-size:11px;color:var(--color-text-secondary);margin-bottom:28px;white-space:nowrap}
+  .y-labels{display:flex;flex-direction:column-reverse;gap:3px;margin-bottom:28px}
+  .y-label{height:80px;display:flex;align-items:center;justify-content:flex-end;font-size:10px;color:var(--color-text-secondary);padding-right:8px;white-space:nowrap}
+  .right{display:flex;flex-direction:column}
+  .grid{display:flex;flex-direction:column-reverse;gap:3px}
+  .row{display:flex;gap:3px}
+  .cell{width:116px;height:80px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px;cursor:default;transition:opacity .15s}
+  .cell.dimmed{opacity:.35}
+  .cell-score{font-size:10px;font-weight:500;margin-bottom:4px;opacity:.85}
+  .badges{display:flex;flex-wrap:wrap;gap:3px;justify-content:center}
+  .badge{font-size:9px;font-weight:500;padding:2px 7px;border-radius:20px;cursor:pointer;white-space:nowrap;transition:transform .12s}
+  .badge:hover{transform:scale(1.1)}
+  .badge.active{outline:2.5px solid #fff;outline-offset:1px}
+  .x-labels{display:flex;gap:3px;margin-top:6px}
+  .x-label{width:116px;text-align:center;font-size:10px;color:var(--color-text-secondary);line-height:1.3}
+  .x-axis{text-align:center;font-size:11px;color:var(--color-text-secondary);margin-top:4px}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;margin-top:.75rem}
+  .legend-item{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--color-text-secondary)}
+  .legend-dot{width:10px;height:10px;border-radius:3px;flex-shrink:0}
+
+  /* Carte de détail sous la matrice */
+  .detail-card{
+    width:100%;max-width:490px;
+    background:var(--color-background-primary);
+    border:.5px solid var(--color-border-secondary);
+    border-radius:12px;
+    overflow:hidden;
+    display:none;
+    margin-top:.5rem;
+  }
+  .detail-header{
+    padding:12px 16px;
+    display:flex;align-items:center;gap:10px;
+  }
+  .detail-id{
+    font-size:18px;font-weight:500;color:#fff;
+    background:rgba(0,0,0,.18);
+    padding:4px 12px;border-radius:8px;flex-shrink:0;
+  }
+  .detail-actif{font-size:13px;font-weight:500;color:#fff}
+  .detail-badge{font-size:10px;padding:2px 9px;border-radius:20px;background:rgba(0,0,0,.18);color:#fff;margin-top:2px;display:inline-block}
+  .detail-body{padding:12px 16px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+  .detail-block{}
+  .detail-label{font-size:10px;font-weight:500;color:var(--color-text-secondary);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px}
+  .detail-text{font-size:12px;color:var(--color-text-primary);line-height:1.55}
+  .detail-score{font-size:11px;color:var(--color-text-secondary);margin-top:2px}
+</style>
+
+<div class="wrap">
+  <p class="title">Matrice de risques — Jurassico Group &nbsp;·&nbsp; Cliquez sur un badge pour voir le détail</p>
+  <div class="layout">
+    <div class="y-axis-label">Probabilité →</div>
+    <div class="y-labels" id="ylab"></div>
+    <div class="right">
+      <div class="grid" id="grid"></div>
+      <div class="x-labels" id="xlab"></div>
+      <div class="x-axis">Impact →</div>
+    </div>
+  </div>
+
+  <!-- Carte détail -->
+  <div class="detail-card" id="detail">
+    <div class="detail-header" id="dh">
+      <div>
+        <div class="detail-id" id="d-id"></div>
+      </div>
+      <div>
+        <div class="detail-actif" id="d-actif"></div>
+        <span class="detail-badge" id="d-badge"></span>
+      </div>
+    </div>
+    <div class="detail-body">
+      <div class="detail-block">
+        <div class="detail-label">Menace</div>
+        <div class="detail-text" id="d-menace"></div>
+        <div class="detail-score" id="d-score"></div>
+      </div>
+      <div class="detail-block">
+        <div class="detail-label">Prévention</div>
+        <div class="detail-text" id="d-prev"></div>
+      </div>
+      <div class="detail-block">
+        <div class="detail-label">Correction</div>
+        <div class="detail-text" id="d-corr"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot" style="background:#5b9e47"></div>Faible (1–3)</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#d4860a"></div>Moyen (4–6)</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#c94a1a"></div>Élevé (8–9)</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#8b1212"></div>Critique (12–16)</div>
+  </div>
+</div>
+
+<script>
+const risks=[
+  {id:"R01",actif:"Système SCADA",menace:"Intrusion réseau OT via pivot IT",impact:4,proba:4,prev:"Segmentation IT/OT (DMZ), désactivation Modbus non auth.",corr:"Audit OT, remplacement Modbus par DNP3 sécurisé"},
+  {id:"R02",actif:"Serveur Web billetterie",menace:"Ransomware via phishing",impact:4,proba:3,prev:"EDR, formation anti-phishing, MFA webmail",corr:"Restauration backup froid, forensique, ANSSI"},
+  {id:"R03",actif:"Données clients (RGPD)",menace:"Exfiltration de données perso.",impact:4,proba:3,prev:"Chiffrement BDD AES-256, DLP, SIEM",corr:"Analyse logs, patch CVE, audit RGPD"},
+  {id:"R04",actif:"Réseau IoT (capteurs)",menace:"Compromission capteurs / DoS",impact:3,proba:4,prev:"MAJ firmware, broker MQTT TLS+auth",corr:"Remplacement équipements, PKI IoT"},
+  {id:"R05",actif:"Active Directory / IAM",menace:"Escalade de privilèges",impact:4,proba:3,prev:"PAM, moindre privilège, MFA admin",corr:"Audit AD BloodHound, LAPS"},
+  {id:"R06",actif:"WiFi visiteurs",menace:"Rogue AP (point d'accès pirate)",impact:2,proba:3,prev:"WIDS/WIPS, 802.1X, SSID isolé",corr:"Audit WiFi, politique BYOD"},
+  {id:"R07",actif:"Supply chain (fournisseurs)",menace:"Mise à jour malveillante",impact:3,proba:3,prev:"Signature MAJ, accès JIT fournisseurs",corr:"SLA cyber, revue contrats"},
+  {id:"R08",actif:"Salle serveurs",menace:"Accès physique non autorisé",impact:3,proba:2,prev:"Biométrie, CCTV 24/7, man-trap",corr:"Renforcement procédures accès"},
+  {id:"R09",actif:"SOC / SIEM",menace:"Désactivation outils de détection",impact:3,proba:3,prev:"Redondance SIEM, règles MITRE ATT&CK",corr:"Tuning SIEM, Red Team annuel"},
+  {id:"R10",actif:"Contrôle attractions (OT)",menace:"Manipulation paramètres sécurité",impact:4,proba:2,prev:"MFA HMI, logs commandes, réseau isolé",corr:"Audit OT, conformité IEC 62443"},
+  {id:"R11",actif:"Sauvegarde / archivage",menace:"Chiffrement/destruction backups",impact:4,proba:3,prev:"Règle 3-2-1, air-gapped, tests restauration",corr:"Restauration complète, revue politique backup"},
+  {id:"R12",actif:"Messagerie / collab.",menace:"Spear phishing direction",impact:2,proba:4,prev:"DMARC reject, gateway anti-phishing IA",corr:"Analyse headers, blocage domaine frauduleux"},
+];
+
+function cellStyle(s){
+  if(s>=12)return{bg:"#8b1212",text:"#fde8e8",badge:"rgba(255,220,220,.25)",badgeText:"#fde8e8",label:"Critique"};
+  if(s>=8) return{bg:"#c94a1a",text:"#fef0ea",badge:"rgba(255,235,215,.22)",badgeText:"#fef0ea",label:"Élevé"};
+  if(s>=4) return{bg:"#d4860a",text:"#fff8e8",badge:"rgba(255,248,215,.22)",badgeText:"#fff8e8",label:"Moyen"};
+  return       {bg:"#5b9e47",text:"#edfae8",badge:"rgba(215,250,205,.22)",badgeText:"#edfae8",label:"Faible"};
+}
+
+const gridMap={};
+risks.forEach(r=>{const k=`${r.impact}-${r.proba}`;if(!gridMap[k])gridMap[k]=[];gridMap[k].push(r);});
+
+["1 – Très faible","2 – Faible","3 – Modérée","4 – Forte"].forEach(l=>{
+  const d=document.createElement('div');d.className='y-label';d.textContent=l;
+  document.getElementById('ylab').appendChild(d);
+});
+["1 – Négligeable","2 – Limité","3 – Significatif","4 – Critique"].forEach(l=>{
+  const d=document.createElement('div');d.className='x-label';d.textContent=l;
+  document.getElementById('xlab').appendChild(d);
+});
+
+const allCells=[];
+let activeBadge=null;
+
+const g=document.getElementById('grid');
+for(let p=4;p>=1;p--){
+  const row=document.createElement('div');row.className='row';
+  for(let i=1;i<=4;i++){
+    const s=i*p;
+    const st=cellStyle(s);
+    const cell=document.createElement('div');
+    cell.className='cell';
+    cell.style.background=st.bg;
+    allCells.push(cell);
+
+    const scoreEl=document.createElement('div');
+    scoreEl.className='cell-score';
+    scoreEl.style.color=st.text;
+    scoreEl.textContent=`Score ${s}`;
+    cell.appendChild(scoreEl);
+
+    const badgesDiv=document.createElement('div');
+    badgesDiv.className='badges';
+    (gridMap[`${i}-${p}`]||[]).forEach(r=>{
+      const b=document.createElement('span');
+      b.className='badge';
+      b.textContent=r.id;
+      b.style.cssText=`background:${st.badge};color:${st.badgeText};border:0.5px solid ${st.badgeText}44`;
+
+      b.addEventListener('click',e=>{
+        e.stopPropagation();
+        if(activeBadge===b){
+          closeDetail();return;
+        }
+        if(activeBadge){
+          activeBadge.classList.remove('active');
+        }
+        activeBadge=b;
+        b.classList.add('active');
+
+        // dim toutes les cellules sauf celle-ci
+        allCells.forEach(c=>c.classList.add('dimmed'));
+        cell.classList.remove('dimmed');
+
+        // remplir la carte
+        const score=r.impact*r.proba;
+        const sst=cellStyle(score);
+        document.getElementById('dh').style.background=sst.bg;
+        document.getElementById('d-id').textContent=r.id;
+        document.getElementById('d-actif').textContent=r.actif;
+        document.getElementById('d-badge').textContent=`${sst.label} · Score ${score} · Impact ${r.impact} × Probabilité ${r.proba}`;
+        document.getElementById('d-menace').textContent=r.menace;
+        document.getElementById('d-score').textContent='';
+        document.getElementById('d-prev').textContent=r.prev;
+        document.getElementById('d-corr').textContent=r.corr;
+        document.getElementById('detail').style.display='block';
+      });
+      badgesDiv.appendChild(b);
+    });
+    cell.appendChild(badgesDiv);
+    row.appendChild(cell);
+  }
+  g.appendChild(row);
+}
+
+function closeDetail(){
+  document.getElementById('detail').style.display='none';
+  allCells.forEach(c=>c.classList.remove('dimmed'));
+  if(activeBadge){activeBadge.classList.remove('active');activeBadge=null;}
+}
+document.addEventListener('click',closeDetail);
+</script>
